@@ -11,7 +11,7 @@ pip install todofind
 Ou direto do código-fonte:
 
 ```bash
-git clone https://github.com/SEU_USUARIO/todofind
+git clone https://github.com/Hazard14000/todofind
 cd todofind
 pip install -e .
 ```
