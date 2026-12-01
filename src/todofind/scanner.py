@@ -50,6 +50,15 @@ def _build_pattern(tags: Iterable[str], ignore_case: bool = False) -> re.Pattern
     return re.compile(rf"\b({escaped})\b\s*(?:\([^)]*\))?\s*[:\-]?\s*(.*)", flags)
 
 
+def _canonical_tag(matched: str, tags: tuple[str, ...]) -> str:
+    # re.IGNORECASE também casa grafias Unicode (ex.: "İ", "K" kelvin); devolve a
+    # tag configurada correspondente, em maiúsculas, para que a contagem funcione.
+    for tag in tags:
+        if re.fullmatch(re.escape(tag), matched, re.IGNORECASE):
+            return tag.upper()
+    return matched.upper()
+
+
 def scan_file(
     path: str | os.PathLike[str],
     tags: Iterable[str] = DEFAULT_TAGS,
@@ -57,6 +66,7 @@ def scan_file(
 ) -> list[Finding]:
     """Varre um único arquivo e devolve os marcadores encontrados."""
     p = Path(path)
+    tags = tuple(tags)
     pattern = _build_pattern(tags, ignore_case)
     findings: list[Finding] = []
     try:
@@ -67,7 +77,7 @@ def scan_file(
                 match = pattern.search(line)
                 if match:
                     text = match.group(2).strip().rstrip("*/").strip()
-                    tag = match.group(1).upper() if ignore_case else match.group(1)
+                    tag = _canonical_tag(match.group(1), tags) if ignore_case else match.group(1)
                     findings.append(Finding(str(p), lineno, tag, text))
     except (UnicodeDecodeError, OSError):
         # Arquivo binário ou ilegível: ignora silenciosamente.

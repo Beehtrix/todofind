@@ -103,3 +103,12 @@ def test_cli_case_sensitive_by_default(tmp_path, capsys):
     root = make_lowercase_project(tmp_path)
     assert main([str(root)]) == 0
     assert capsys.readouterr().out == ""
+
+
+def test_cli_ignore_case_unicode_spelling_counts_under_configured_tag(tmp_path, capsys):
+    (tmp_path / "e.py").write_text("# F\u0130XME: grafia unicode\n# hac\u212a: kelvin\n")
+    assert main([str(tmp_path), "-i", "--summary"]) == 0
+    out = capsys.readouterr().out
+    assert "FIXME: 1" in out
+    assert "HACK: 1" in out
+    assert "total: 2" in out
