@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from collections import Counter
+from pathlib import Path
 from typing import Sequence
 
 from . import __version__
@@ -32,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--format",
-        choices=("text", "json"),
+        choices=("text", "json", "csv"),
         default="text",
         help="formato de saída (padrão: text)",
     )
@@ -53,11 +55,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("erro: nenhum marcador informado", file=sys.stderr)
         return 2
 
+    if not Path(args.path).exists():
+        print(f"erro: caminho não encontrado: {args.path}", file=sys.stderr)
+        return 2
+
     findings = scan_path(args.path, tags, ignore_case=args.ignore_case)
 
     if args.format == "json":
-        payload = [f.__dict__ for f in findings]
+        if args.summary:
+            counts = Counter(f.tag for f in findings)
+            payload = {tag: counts.get(tag, 0) for tag in tags}
+            payload["total"] = len(findings)
+        else:
+            payload = [f.__dict__ for f in findings]
         print(json.dumps(payload, ensure_ascii=False, indent=2))
+    elif args.format == "csv":
+        writer = csv.writer(sys.stdout, lineterminator="\n")
+        writer.writerow(("path", "line", "tag", "text"))
+        writer.writerows((f.path, f.line, f.tag, f.text) for f in findings)
     elif args.summary:
         counts = Counter(f.tag for f in findings)
         for tag in tags:

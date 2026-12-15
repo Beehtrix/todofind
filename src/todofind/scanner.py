@@ -41,13 +41,14 @@ class Finding:
     line: int
     tag: str
     text: str
+    author: str = ""
 
 
 def _build_pattern(tags: Iterable[str], ignore_case: bool = False) -> re.Pattern[str]:
     escaped = "|".join(re.escape(t) for t in tags)
     # Ex.: "# TODO: ajustar", "// FIXME(joao) quebrar", "/* HACK - gambiarra */"
     flags = re.IGNORECASE if ignore_case else 0
-    return re.compile(rf"\b({escaped})\b\s*(?:\([^)]*\))?\s*[:\-]?\s*(.*)", flags)
+    return re.compile(rf"\b({escaped})\b\s*(?:\(([^)]*)\))?\s*[:\-]?\s*(.*)", flags)
 
 
 def _canonical_tag(matched: str, tags: tuple[str, ...]) -> str:
@@ -76,9 +77,10 @@ def scan_file(
             for lineno, line in enumerate(fh, start=1):
                 match = pattern.search(line)
                 if match:
-                    text = match.group(2).strip().rstrip("*/").strip()
+                    text = match.group(3).strip().rstrip("*/").strip()
+                    author = (match.group(2) or "").strip()
                     tag = _canonical_tag(match.group(1), tags) if ignore_case else match.group(1)
-                    findings.append(Finding(str(p), lineno, tag, text))
+                    findings.append(Finding(str(p), lineno, tag, text, author))
     except (UnicodeDecodeError, OSError):
         # Arquivo binário ou ilegível: ignora silenciosamente.
         return []
